@@ -1,101 +1,93 @@
 {
-  "companyName": "StepPro",
-  "users": [
-    {
-      "id": 1,
-      "login": "client",
-      "fullName": "Иванов Иван Иванович",
-      "role": "client"
-    },
-    {
-      "id": 2,
-      "login": "manager",
-      "fullName": "Петрова Анна Сергеевна",
-      "role": "manager"
-    },
-    {
-      "id": 3,
-      "login": "admin",
-      "fullName": "Смирнов Алексей Викторович",
-      "role": "admin"
+    "companyName": "StepPro",
+    "users": [
+        {
+        "id": 1,
+        "login": "client",
+        "fullName": "Иванов Иван Иванович",
+        "role": "client"
+        },
+        {
+        "id": 2,
+        "login": "manager",
+        "fullName": "Петрова Анна Сергеевна",
+        "role": "manager"
+        },
+        {
+        "id": 3,
+        "login": "admin",
+        "fullName": "Смирнов Алексей Викторович",
+        "role": "admin"
+        }
+    ],
+    "products": [
+        {
+        "id": 101,
+        "brand": "StepPro",
+        "name": "Кроссовки беговые AirRun",
+        "category": "Кроссовки",
+        "price": 5600,
+        "stock": 12,
+        "material": "Натуральная кожа, мех",
+        "image": "/images/picture.png",
+        "ordersLastMonth": 0
+        },
+        {
+        "id": 102,
+        "brand": "StepPro",
+        "name": "Кроссовки беговые AirDun",
+        "category": "Кроссовки",
+        "price": 5600,
+        "stock": 2,
+        "material": "Натуральная кожа, мех",
+        "image": "/images/picture.png",
+        "ordersLastMonth": 0
+        },
+        {
+        "id": 103,
+        "brand": "StepPro",
+        "name": "Кроссовки беговые AirLun",
+        "category": "Кроссовки",
+        "price": 4600,
+        "stock": 8,
+        "material": "Натуральная кожа, мех",
+        "image": "",
+        "ordersLastMonth": 5
+        },
+        {
+        "id": 104,
+        "brand": "StepPro",
+        "name": "Ботинки зимние Nord",
+        "category": "Ботинки",
+        "price": 7200,
+        "stock": 3,
+        "material": "Нубук, шерсть",
+        "image": "",
+        "ordersLastMonth": 0
+        },
+        {
+        "id": 105,
+        "brand": "StepPro",
+        "name": "Кеды городские Street",
+        "category": "Кеды",
+        "price": 3400,
+        "stock": 15,
+        "material": "Текстиль, резина",
+        "image": "",
+        "ordersLastMonth": 4
+        }
+    ],
+    "orders": [
+        {
+        "id": 1001,
+        "userLogin": "client",
+        "userName": "Иванов Иван Иванович",
+        "productId": 103,
+        "productTitle": "StepPro | Кроссовки беговые AirLun",
+        "quantity": 1,
+        "totalPrice": 4600,
+        "status": "Новый",
+        "date": "2026-11-20"
+        }
+    ]
     }
-  ],
-  "products": [
-    {
-      "id": 101,
-      "brand": "StepPro",
-      "name": "Кроссовки беговые AirRun",
-      "category": "Кроссовки",
-      "price": 5600,
-      "stock": 12,
-      "material": "Натуральная кожа, мех",
-      "image": "/images/picture.png",
-      "ordersLastMonth": 0
-    },
-    {
-      "id": 102,
-      "brand": "StepPro",
-      "name": "Кроссовки беговые AirDun",
-      "category": "Кроссовки",
-      "price": 5600,
-      "stock": 2,
-      "material": "Натуральная кожа, мех",
-      "image": "/images/picture.png",
-      "ordersLastMonth": 0
-    },
-    {
-      "id": 103,
-      "brand": "StepPro",
-      "name": "Кроссовки беговые AirLun",
-      "category": "Кроссовки",
-      "price": 4600,
-      "stock": 8,
-      "material": "Натуральная кожа, мех",
-      "image": "",
-      "ordersLastMonth": 5
-    },
-    {
-      "id": 104,
-      "brand": "StepPro",
-      "name": "Ботинки зимние Nord",
-      "category": "Ботинки",
-      "price": 7200,
-      "stock": 3,
-      "material": "Нубук, шерсть",
-      "image": "",
-      "ordersLastMonth": 0
-    },
-    {
-      "id": 105,
-      "brand": "StepPro",
-      "name": "Кеды городские Street",
-      "category": "Кеды",
-      "price": 3400,
-      "stockId));
-  if (orderIdx === -1) {
-    return { ok: false, error: 'Заказ не найден' };
-  }
-
-  const order = orders[orderIdx];
-  if (order.status === 'Отменён') {
-    return { ok: false, error: 'Заказ уже отменён' };
-  }
-
-  const products = getProducts();
-  const prodIdx = products.findIndex((p) => Number(p.id) === Number(order.productId));
-  if (prodIdx !== -1) {
-    products[prodIdx] = {
-      ...products[prodIdx],
-      stock: Number(products[prodIdx].stock) + Number(order.quantity),
-    };
-    saveProducts(products);
-  }
-
-  orders[orderIdx] = {
-    ...order,
-    status: 'Отменён',
-  };
-  saveOrders(orders);
-
-  return { ok: true };
-}
