@@ -1,10 +1,9 @@
-import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
 import CatalogPage from './pages/CatalogPage';
 import ProductDetailPage from './pages/ProductDetailPage';
 import OrdersPage from './pages/OrdersPage';
-import { getCurrentUser, initStorage } from './utils/storage';
+import { getCurrentUser } from './utils/storage';
 import './App.css';
 
 function HomeRedirect() {
@@ -13,10 +12,6 @@ function HomeRedirect() {
 }
 
 export default function App() {
-  useEffect(() => {
-    initStorage();
-  }, []);
-
   return (
     <BrowserRouter>
       <Routes>

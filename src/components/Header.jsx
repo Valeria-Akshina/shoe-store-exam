@@ -1,9 +1,8 @@
 import { useNavigate } from 'react-router-dom';
-import { getCompanyName, getCurrentUser, setCurrentUser } from '../utils/storage';
+import { getCurrentUser, setCurrentUser } from '../utils/storage';
 
 export default function Header({ showBack = false, backTo = '/catalog' }) {
   const navigate = useNavigate();
-  const companyName = getCompanyName();
   const user = getCurrentUser();
 
   const handleBack = () => {
@@ -27,12 +26,9 @@ export default function Header({ showBack = false, backTo = '/catalog' }) {
             ← Назад
           </button>
         )}
-        <div
-          className="brand-block"
-          onClick={() => navigate(user ? '/catalog' : '/login')}
-        >
+        <div className="brand-block" onClick={() => navigate('/catalog')}>
           <span className="brand-tag">[Логотип]</span>
-          <span className="company-name">{companyName}</span>
+          <span className="company-name">StepPro</span>
         </div>
       </div>
 

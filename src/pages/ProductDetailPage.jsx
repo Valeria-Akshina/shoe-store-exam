@@ -1,45 +1,62 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Header from '../components/Header';
-import {
-  createOrder,
-  getCurrentUser,
-  getPricingInfo,
-  getProducts,
-} from '../utils/storage';
+import { resolveImageSrc } from '../components/ProductCard';
+import { api } from '../services/api';
+import { getCurrentUser, getPricingInfo } from '../utils/storage';
 
 export default function ProductDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const user = getCurrentUser();
+  const isAuthenticated = Boolean(user);
+
   const [product, setProduct] = useState(null);
   const [quantity, setQuantity] = useState('1');
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [orderError, setOrderError] = useState('');
   const [success, setSuccess] = useState('');
 
   useEffect(() => {
-    const user = getCurrentUser();
-    if (!user) {
-      navigate('/login');
-      return;
-    }
+    let active = true;
+    setLoading(true);
+    setError('');
+    setOrderError('');
+    setSuccess('');
 
-    const found = getProducts().find((p) => Number(p.id) === Number(id));
-    setProduct(found || null);
-  }, [id, navigate]);
+    api
+      .getProductById(id)
+      .then((data) => {
+        if (!active) return;
+        const item = data?.product || data;
+        setProduct(item || null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err.message || 'Не удалось загрузить товар');
+        setProduct(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [id]);
 
   const validateQuantity = (val, maxStock) => {
     if (val === '' || val === null || val === undefined) {
       return 'Введите количество товара';
     }
     const num = Number(val);
-    if (!Number.isInteger(num)) {
-      return 'Количество должно быть целым числом';
-    }
-    if (num <= 0) {
-      return 'Количество должно быть больше 0';
+    if (!Number.isInteger(num) || num <= 0) {
+      return 'Количество должно быть целым числом от 1';
     }
     if (num > maxStock) {
-      return `Превышен доступный остаток на складе (максимум: ${maxStock})`;
+      return `Недостаточно товара на складе (доступно: ${maxStock} шт.)`;
     }
     return '';
   };
@@ -48,65 +65,86 @@ export default function ProductDetailPage() {
     const val = e.target.value;
     setQuantity(val);
     setSuccess('');
+    setOrderError('');
     if (product) {
-      setError(validateQuantity(val, Number(product.stock)));
+      setOrderError(validateQuantity(val, Number(product.stock ?? 0)));
     }
   };
 
-  const handleOrderSubmit = (e) => {
+  const handleOrderSubmit = async (e) => {
     e.preventDefault();
-    if (!product) return;
+    if (!product || !isAuthenticated || submitting) return;
 
-    const validationError = validateQuantity(quantity, Number(product.stock));
+    const maxStock = Number(product.stock ?? 0);
+    const validationError = validateQuantity(quantity, maxStock);
     if (validationError) {
-      setError(validationError);
+      setOrderError(validationError);
       setSuccess('');
       return;
     }
 
-    const result = createOrder({
-      productId: product.id,
-      quantity: Number(quantity),
-    });
+    const qtyNum = Number(quantity);
+    setSubmitting(true);
+    setOrderError('');
+    setSuccess('');
 
-    if (!result.ok) {
-      setError(result.error);
-      setSuccess('');
-      return;
+    try {
+      const created = await api.createOrder(
+        { productId: product.id, quantity: qtyNum },
+        user.id
+      );
+
+      const updatedStock =
+        created?.product?.stock !== undefined
+          ? Number(created.product.stock)
+          : Math.max(0, maxStock - qtyNum);
+
+      setProduct((prev) => (prev ? { ...prev, stock: updatedStock } : prev));
+      setQuantity('1');
+      setSuccess(
+        created?.message ||
+          `Заказ оформлен (${qtyNum} шт.). Остаток на складе: ${updatedStock} шт.`
+      );
+    } catch (err) {
+      setOrderError(err.message || 'Ошибка при оформлении заказа');
+    } finally {
+      setSubmitting(false);
     }
-
-    const updated = getProducts().find((p) => Number(p.id) === Number(product.id));
-    setProduct(updated || null);
-    setError('');
-    setSuccess(
-      `Заказ #${result.order.id} оформлен (${result.order.quantity} шт., сумма: ${result.order.totalPrice} ₽). Остаток списан.`
-    );
-    setQuantity('1');
   };
 
-  if (!product) {
+  if (loading) {
     return (
       <div className="page-container">
         <Header showBack={true} backTo="/catalog" />
         <main className="detail-main">
-          <div className="empty-state">Товар не найден</div>
+          <div className="info-banner">Загрузка...</div>
+        </main>
+      </div>
+    );
+  }
+
+  if (error || !product) {
+    return (
+      <div className="page-container">
+        <Header showBack={true} backTo="/catalog" />
+        <main className="detail-main">
+          <div className="error-text">{error || 'Товар не найден'}</div>
         </main>
       </div>
     );
   }
 
   const { hasDiscount, originalPrice, finalPrice } = getPricingInfo(product);
-  const stockNum = Number(product.stock);
-  const isLowStock = stockNum <= 3;
-
-  const imgSrc =
-    product.image && product.image.trim() !== ''
-      ? product.image
-      : '/images/picture.png';
+  const stockNum = Number(product.stock ?? 0);
+  const isDangerHighlight = stockNum <= 3;
+  const isLowStock = stockNum <= 5;
+  const categoryName =
+    product?.Category?.name || product?.category?.name || 'Без категории';
+  const imgSrc = resolveImageSrc(product?.image);
 
   const handleImgError = (e) => {
-    if (!e.currentTarget.src.endsWith('/images/picture.png')) {
-      e.currentTarget.src = '/images/picture.png';
+    if (!e.currentTarget.src.endsWith('/picture.png')) {
+      e.currentTarget.src = '/picture.png';
     }
   };
 
@@ -115,34 +153,32 @@ export default function ProductDetailPage() {
       <Header showBack={true} backTo="/catalog" />
 
       <main className="detail-main">
-        <div className={`detail-card ${isLowStock ? 'product-card--low-stock' : ''}`}>
+        <div
+          className={`detail-card ${isDangerHighlight ? 'product-card--low-stock' : ''}`}
+        >
           <div className="detail-image-box">
             <img
               src={imgSrc}
-              alt={product.name}
+              alt={product?.name || 'Товар'}
               className="detail-image"
               onError={handleImgError}
             />
           </div>
 
           <div className="detail-info">
-            <h1 className="detail-title">
-              {product.brand} | {product.name}
-            </h1>
+            <h1 className="detail-title">{product?.name || 'Без названия'}</h1>
 
             <p className="detail-meta">
-              <strong>Категория:</strong> {product.category}
+              <strong>Категория:</strong> {categoryName}
             </p>
-            <p className="detail-meta">
-              <strong>Состав:</strong> {product.material}
-            </p>
+            {product?.description && (
+              <p className="detail-meta">
+                <strong>Описание:</strong> {product.description}
+              </p>
+            )}
             <p className="detail-meta">
               <strong>Остаток на складе:</strong> {stockNum} шт. (
-              {isLowStock ? 'мало (≤ 3)' : 'много (всего > 5)'})
-            </p>
-            <p className="detail-meta">
-              <strong>Заказов за прошлый месяц:</strong> {product.ordersLastMonth}
-              {hasDiscount && ' — действует скидка 25%'}
+              {isLowStock ? 'мало' : 'много'})
             </p>
 
             <div className="detail-price-box">
@@ -152,36 +188,51 @@ export default function ProductDetailPage() {
               <span className="price-current">{finalPrice} ₽</span>
             </div>
 
-            <form onSubmit={handleOrderSubmit} className="order-form">
-              <label htmlFor="qty-input" className="field-label">
-                Количество для заказа:
-              </label>
-              <div className="order-controls">
-                <input
-                  id="qty-input"
-                  type="number"
-                  min="1"
-                  max={stockNum}
-                  className="input-control qty-input"
-                  value={quantity}
-                  onChange={handleQuantityChange}
-                  disabled={stockNum === 0}
-                />
+            {isAuthenticated ? (
+              <form onSubmit={handleOrderSubmit} className="order-form">
+                <label htmlFor="qty-input" className="field-label">
+                  Количество:
+                </label>
+                <div className="order-controls">
+                  <input
+                    id="qty-input"
+                    type="number"
+                    min="1"
+                    max={Math.max(1, stockNum)}
+                    className="input-control qty-input"
+                    value={quantity}
+                    onChange={handleQuantityChange}
+                    disabled={stockNum === 0 || submitting}
+                  />
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={stockNum === 0 || submitting}
+                  >
+                    {submitting ? 'Загрузка...' : 'Оформить заказ'}
+                  </button>
+                </div>
+
+                {stockNum === 0 && (
+                  <div className="error-text">Товара нет в наличии</div>
+                )}
+                {orderError && <div className="error-text">{orderError}</div>}
+                {success && <div className="success-text">{success}</div>}
+              </form>
+            ) : (
+              <div className="guest-order-hint">
+                <p className="muted-text">
+                  Оформление заказа доступно после входа в аккаунт.
+                </p>
                 <button
-                  type="submit"
+                  type="button"
                   className="btn btn-primary"
-                  disabled={stockNum === 0 || Boolean(error)}
+                  onClick={() => navigate('/login')}
                 >
-                  Оформить заказ
+                  Войти
                 </button>
               </div>
-
-              {stockNum === 0 && (
-                <div className="error-text">Товара нет в наличии на складе</div>
-              )}
-              {error && <div className="error-text">{error}</div>}
-              {success && <div className="success-text">{success}</div>}
-            </form>
+            )}
           </div>
         </div>
       </main>
